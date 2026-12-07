@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package format="1">
+  <name>VarSetTaskPanel</name>
+  <description>Shows editable VarSet properties in FreeCAD's Tasks panel.</description>
+  <version>0.1.0</version>
+  <date>2026-12-08</date>
+  <license>LGPL-2.1-or-later</license>
+  <url type="repository">https://github.com/Inspirementt/freecad-varsettask</url>
+  <depend>FreeCAD</depend>
+</package>
