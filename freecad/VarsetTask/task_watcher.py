@@ -7,9 +7,10 @@ except ImportError:
     from PySide import QtCore, QtGui as QtWidgets
 
 
-_watcher = None
-_workbench_monitor = None
-_active_workbench_name = None
+_task_panel_monitor = None
+_TASK_PANEL_DOCK_NAME = "Std_TaskView"
+_EDITOR_OBJECT_NAME = "varsetTaskPanelEditor"
+_WATCHER_AREA_HIDDEN_PROPERTY = "varsetTaskPanelHidWatcherArea"
 
 
 def _property_view_is_visible():
@@ -27,43 +28,24 @@ def _property_view_is_visible():
     return False
 
 
-class VarSetTaskWatcher:
-    title = "Edit VarSet parameters"
-    icon = "VarSet"
-
-    def __init__(self):
-        self.widget = QtWidgets.QWidget()
-        self.layout = QtWidgets.QVBoxLayout(self.widget)
-        self.layout.setContentsMargins(6, 6, 6, 6)
-        self.layout.setSpacing(4)
-        self.current_key = None
-        self.current_object = None
-
-    @property
-    def widgets(self):
-        return [self.widget]
-
-    def shouldShow(self):
-        selection = Gui.Selection.getSelection()
-        if len(selection) != 1 or selection[0].TypeId != "App::VarSet":
-            self._set_object(None)
-            return False
-
-        obj = selection[0]
-        if _property_view_is_visible():
-            self._set_object(None)
-            return False
-
-        self._set_object(obj)
-        return True
+class VarSetTaskPanel:
+    def __init__(self, widget=None):
+        self.widget = widget if widget is not None else QtWidgets.QWidget()
+        self.widget.setObjectName(_EDITOR_OBJECT_NAME)
+        self.layout = self.widget.layout()
+        if self.layout is None:
+            self.layout = QtWidgets.QVBoxLayout(self.widget)
+            self.layout.setContentsMargins(6, 6, 6, 6)
+            self.layout.setSpacing(4)
+        self.current_key = self.widget.property("varsetTaskPanelCurrentKey") or ""
 
     def _set_object(self, obj):
-        key = None if obj is None else (obj.Document.Name, obj.Name)
+        key = "" if obj is None else "{}/{}".format(obj.Document.Name, obj.Name)
         if key == self.current_key:
             return
 
         self.current_key = key
-        self.current_object = obj
+        self.widget.setProperty("varsetTaskPanelCurrentKey", key)
         self._clear_layout()
         if obj is None:
             return
@@ -219,7 +201,7 @@ class VarSetTaskWatcher:
             if quantity.Unit == App.Units.Unit():
                 current_value = getattr(obj, name)
                 quantity = App.Units.Quantity(quantity.Value, current_value.Unit)
-            VarSetTaskWatcher._write_property(obj, name, quantity)
+            VarSetTaskPanel._write_property(obj, name, quantity)
         except Exception as error:
             editor.setText(getattr(obj, name).getUserPreferred()[0])
             App.Console.PrintError(
@@ -245,39 +227,111 @@ class VarSetTaskWatcher:
 
 
 def start():
-    global _watcher, _workbench_monitor, _active_workbench_name
+    global _task_panel_monitor
 
-    if _watcher is None:
-        _register_watcher()
-        _active_workbench_name = _get_active_workbench_name()
-
-    if _workbench_monitor is None:
-        _workbench_monitor = QtCore.QTimer(Gui.getMainWindow())
-        _workbench_monitor.setInterval(500)
-        _workbench_monitor.timeout.connect(_restore_watcher_after_workbench_change)
-        _workbench_monitor.start()
+    if _task_panel_monitor is None:
+        _task_panel_monitor = QtCore.QTimer(Gui.getMainWindow())
+        _task_panel_monitor.setInterval(250)
+        _task_panel_monitor.timeout.connect(_update_task_panel)
+        _task_panel_monitor.start()
+        _update_task_panel()
 
 
-def _register_watcher():
-    global _watcher
-
-    watcher = VarSetTaskWatcher()
-    Gui.Control.addTaskWatcher([watcher])
-    _watcher = watcher
+def _show_task_watchers_enabled():
+    preferences = App.ParamGet("User parameter:BaseApp/Preferences/General")
+    return preferences.GetBool("ShowTaskWatcher", True)
 
 
-def _get_active_workbench_name():
-    workbench = Gui.activeWorkbench()
-    return workbench.name() if workbench is not None else None
+def _get_task_view():
+    main_window = Gui.getMainWindow()
+    if main_window is None:
+        return None
+
+    dock = main_window.findChild(QtWidgets.QDockWidget, _TASK_PANEL_DOCK_NAME)
+    return dock.widget() if dock is not None else None
 
 
-def _restore_watcher_after_workbench_change():
-    global _active_workbench_name
+def _is_task_panel(widget):
+    return widget.metaObject().className().rsplit("::", 1)[-1] == "TaskPanel"
 
-    workbench_name = _get_active_workbench_name()
-    if workbench_name == _active_workbench_name:
+
+def _get_contextual_layout(task_panel):
+    layout = task_panel.layout()
+    if layout is None or layout.count() == 0:
+        return None
+    return layout.itemAt(0).layout()
+
+
+def _set_task_panel_visible(task_panel, visible, obj=None):
+    editor_widget = task_panel.findChild(QtWidgets.QWidget, _EDITOR_OBJECT_NAME)
+    scroll_area = task_panel.findChild(QtWidgets.QScrollArea)
+
+    if visible:
+        if editor_widget is None:
+            contextual_layout = _get_contextual_layout(task_panel)
+            if contextual_layout is None:
+                return
+            editor = VarSetTaskPanel()
+            editor_widget = editor.widget
+            contextual_layout.insertWidget(0, editor_widget)
+        else:
+            editor = VarSetTaskPanel(editor_widget)
+
+        editor._set_object(obj)
+        editor_widget.show()
+
+        if scroll_area is not None and not task_panel.property(
+            _WATCHER_AREA_HIDDEN_PROPERTY
+        ):
+            if not scroll_area.isHidden():
+                task_panel.setProperty(_WATCHER_AREA_HIDDEN_PROPERTY, True)
+                scroll_area.hide()
         return
 
-    _active_workbench_name = workbench_name
-    if workbench_name is not None:
-        _register_watcher()
+    if editor_widget is not None:
+        VarSetTaskPanel(editor_widget)._set_object(None)
+        editor_widget.hide()
+
+    if task_panel.property(_WATCHER_AREA_HIDDEN_PROPERTY):
+        task_panel.setProperty(_WATCHER_AREA_HIDDEN_PROPERTY, False)
+        if scroll_area is not None:
+            scroll_area.show()
+
+
+def _update_task_panel():
+    task_view = _get_task_view()
+    if task_view is None:
+        return
+
+    current_panel = task_view.currentWidget()
+    if current_panel is None or not _is_task_panel(current_panel):
+        current_panel = None
+
+    selection = Gui.Selection.getSelection()
+    selected_varset = (
+        selection[0]
+        if len(selection) == 1 and selection[0].TypeId == "App::VarSet"
+        else None
+    )
+    show_editor = (
+        current_panel is not None
+        and selected_varset is not None
+        and not Gui.Control.activeDialog()
+        and not _property_view_is_visible()
+        and _show_task_watchers_enabled()
+    )
+
+    task_panels = [
+        widget
+        for widget in task_view.findChildren(QtWidgets.QWidget)
+        if _is_task_panel(widget)
+    ]
+    if current_panel is not None and current_panel not in task_panels:
+        task_panels.append(current_panel)
+
+    for task_panel in task_panels:
+        _set_task_panel_visible(
+            task_panel,
+            show_editor and task_panel == current_panel,
+            selected_varset if task_panel == current_panel else None,
+        )

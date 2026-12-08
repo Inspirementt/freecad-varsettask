@@ -3,10 +3,11 @@
 A FreeCAD addon that shows the selected `App::VarSet` properties in the Tasks
 panel when the Tasks panel is otherwise available.
 
-The editor uses FreeCAD task watchers, so it behaves like suggested actions:
-it does not replace an active command's task dialog and is hidden when the
-Data property view is visible. The task-watcher display also follows FreeCAD's
-**Show Task Watchers** preference.
+The editor appears in the Tasks panel only when a VarSet is selected and no
+command task dialog is active. It is hidden when the Data property view is
+visible and follows FreeCAD's **Show Task Watchers** preference. Native
+workbench task watchers are left intact; their suggestion area is hidden only
+while the VarSet editor is shown.
 
 Visible Data properties are grouped by their FreeCAD property category;
 View-only and hidden properties are excluded. Unit-bearing properties display
@@ -17,10 +18,9 @@ shown read-only. Property edits create an undoable document transaction and
 recompute the document.
 
 Requires FreeCAD 1.0 or later (where `App::VarSet` is available). Install this
-repository through FreeCAD's Addon Manager, then restart FreeCAD. The watcher is
-registered automatically when the addon loads.
-The watcher re-registers after a workbench switch, since FreeCAD replaces the
-active task-watcher set when another workbench installs its own watchers.
+repository through FreeCAD's Addon Manager, then restart FreeCAD. The Tasks
+panel integration starts automatically when the addon loads and survives
+workbench changes without replacing the active workbench's task watchers.
 
 The addon uses FreeCAD's namespaced layout: Python modules are in
 `freecad/VarsetTask/`, and the workbench icon is in
