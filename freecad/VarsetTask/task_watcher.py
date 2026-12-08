@@ -14,27 +14,22 @@ _EDITOR_OBJECT_NAME = "varsetTaskPanelEditor"
 
 class VarSetTaskPanel:
     def __init__(self, widget=None):
-        self.widget = widget if widget is not None else QtWidgets.QScrollArea()
-        self.widget.setObjectName(_EDITOR_OBJECT_NAME)
-        self.widget.setWidgetResizable(True)
-        self.widget.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.widget.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.widget.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
-        self.widget.setSizePolicy(
-            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding
+        self.widget = widget if widget is not None else QtWidgets.QGroupBox(
+            "VarSet Properties"
         )
+        self.widget.setObjectName(_EDITOR_OBJECT_NAME)
+        self.widget.setCheckable(True)
+        self.widget.setChecked(True)
         self.widget.setAutoFillBackground(True)
-        self.content_widget = self.widget.widget()
-        if self.content_widget is None:
-            self.content_widget = QtWidgets.QWidget()
-            self.widget.setWidget(self.content_widget)
+        self.content_widget = QtWidgets.QWidget(self.widget)
         self.content_widget.setAutoFillBackground(True)
-        self.widget.viewport().setAutoFillBackground(True)
-        self.layout = self.content_widget.layout()
-        if self.layout is None:
-            self.layout = QtWidgets.QVBoxLayout(self.content_widget)
-            self.layout.setContentsMargins(6, 6, 6, 6)
-            self.layout.setSpacing(4)
+        panel_layout = QtWidgets.QVBoxLayout(self.widget)
+        panel_layout.setContentsMargins(6, 6, 6, 6)
+        panel_layout.addWidget(self.content_widget)
+        self.widget.toggled.connect(self.content_widget.setVisible)
+        self.layout = QtWidgets.QVBoxLayout(self.content_widget)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(4)
         self.current_key = self.widget.property("varsetTaskPanelCurrentKey") or ""
 
     def _set_object(self, obj):
@@ -263,37 +258,12 @@ def _is_task_panel(widget):
     return widget.metaObject().className().rsplit("::", 1)[-1] == "TaskPanel"
 
 
-def _get_contextual_layout(task_panel):
-    layout = task_panel.layout()
-    if layout is None:
-        return None
-    if layout.count() > 0:
-        contextual_layout = layout.itemAt(0).layout()
-        if contextual_layout is not None:
-            return contextual_layout
-    return layout
-
-
-def _find_layout_containing_widget(layout, widget):
-    if layout.indexOf(widget) >= 0:
-        return layout
-    for index in range(layout.count()):
-        nested_layout = layout.itemAt(index).layout()
-        if nested_layout is not None:
-            found_layout = _find_layout_containing_widget(nested_layout, widget)
-            if found_layout is not None:
-                return found_layout
-    return None
-
-
 def _get_editor_layout(task_panel):
-    layout = task_panel.layout()
     suggestion_area = task_panel.findChild(QtWidgets.QScrollArea)
-    if layout is not None and suggestion_area is not None:
-        editor_layout = _find_layout_containing_widget(layout, suggestion_area)
-        if editor_layout is not None:
-            return editor_layout
-    return _get_contextual_layout(task_panel)
+    if suggestion_area is None:
+        return None
+    suggestion_panel = suggestion_area.widget()
+    return suggestion_panel.layout() if suggestion_panel is not None else None
 
 
 def _set_task_panel_visible(task_panel, visible, obj=None):
@@ -306,7 +276,7 @@ def _set_task_panel_visible(task_panel, visible, obj=None):
                 return
             editor = VarSetTaskPanel()
             editor_widget = editor.widget
-            editor_layout.insertWidget(0, editor_widget, 1)
+            editor_layout.insertWidget(0, editor_widget)
         else:
             editor = VarSetTaskPanel(editor_widget)
 
