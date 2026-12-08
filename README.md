@@ -3,8 +3,9 @@
 A FreeCAD addon that shows the selected `App::VarSet` properties in the Tasks
 panel when the Tasks panel is otherwise available.
 
-The editor appears in the Tasks panel when a VarSet is selected and no command
-task dialog is active. It follows FreeCAD's **Show Task Watchers** preference.
+The editor appears in the Tasks panel when exactly one VarSet is selected and
+no command task dialog is active. It follows FreeCAD's **Show Task Watchers**
+preference.
 It appears as a collapsible panel in FreeCAD's task suggestion area, sharing
 its background and scrollbar with native workbench suggestions.
 

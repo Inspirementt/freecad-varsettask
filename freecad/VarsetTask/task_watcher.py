@@ -10,27 +10,75 @@ except ImportError:
 _task_panel_monitor = None
 _TASK_PANEL_DOCK_NAME = "Std_TaskView"
 _EDITOR_OBJECT_NAME = "varsetTaskPanelEditor"
+_EDITOR_TITLE_OBJECT_NAME = "varsetTaskPanelTitle"
+_EDITOR_CONTENT_OBJECT_NAME = "varsetTaskPanelContent"
 
 
 class VarSetTaskPanel:
     def __init__(self, widget=None):
-        self.widget = widget if widget is not None else QtWidgets.QGroupBox(
-            "VarSet Properties"
-        )
-        self.widget.setObjectName(_EDITOR_OBJECT_NAME)
-        self.widget.setCheckable(True)
-        self.widget.setChecked(True)
-        self.widget.setAutoFillBackground(True)
-        self.content_widget = QtWidgets.QWidget(self.widget)
-        self.content_widget.setAutoFillBackground(True)
-        panel_layout = QtWidgets.QVBoxLayout(self.widget)
-        panel_layout.setContentsMargins(6, 6, 6, 6)
-        panel_layout.addWidget(self.content_widget)
-        self.widget.toggled.connect(self.content_widget.setVisible)
-        self.layout = QtWidgets.QVBoxLayout(self.content_widget)
-        self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(4)
+        self.widget = widget if widget is not None else QtWidgets.QWidget()
+        if widget is None:
+            self._create_layout()
+        else:
+            self.title_button = self.widget.findChild(
+                QtWidgets.QToolButton, _EDITOR_TITLE_OBJECT_NAME
+            )
+            self.content_widget = self.widget.findChild(
+                QtWidgets.QWidget, _EDITOR_CONTENT_OBJECT_NAME
+            )
+            self.layout = self.content_widget.layout()
         self.current_key = self.widget.property("varsetTaskPanelCurrentKey") or ""
+
+    def _create_layout(self):
+        self.widget.setObjectName(_EDITOR_OBJECT_NAME)
+        self.widget.setBackgroundRole(QtWidgets.QPalette.Button)
+        self.widget.setAutoFillBackground(True)
+        panel_layout = QtWidgets.QVBoxLayout(self.widget)
+        panel_layout.setContentsMargins(0, 0, 0, 0)
+        panel_layout.setSpacing(0)
+
+        self.title_button = QtWidgets.QToolButton(self.widget)
+        self.title_button.setObjectName(_EDITOR_TITLE_OBJECT_NAME)
+        self.title_button.setProperty("class", "header")
+        self.title_button.setText("VarSet Properties")
+        self.title_button.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+        self.title_button.setAutoRaise(True)
+        title_font = self.title_button.font()
+        title_font.setBold(True)
+        self.title_button.setFont(title_font)
+        self.title_button.setArrowType(QtCore.Qt.UpArrow)
+        self.title_button.setProperty("fold", True)
+        panel_layout.addWidget(self.title_button)
+
+        separator = QtWidgets.QFrame(self.widget)
+        separator.setFrameShape(QtWidgets.QFrame.HLine)
+        separator.setFrameShadow(QtWidgets.QFrame.Raised)
+        separator.setFixedHeight(2)
+        separator.setContentsMargins(8, 0, 8, 0)
+        separator.setProperty("class", "separator")
+        panel_layout.addWidget(separator)
+
+        self.content_widget = QtWidgets.QWidget(self.widget)
+        self.content_widget.setObjectName(_EDITOR_CONTENT_OBJECT_NAME)
+        panel_layout.addWidget(self.content_widget)
+        self.title_button.clicked.connect(
+            lambda _checked=False: self._set_expanded(
+                not self.content_widget.isVisible()
+            )
+        )
+
+        self.layout = QtWidgets.QVBoxLayout(self.content_widget)
+        self.layout.setContentsMargins(4, 2, 4, 2)
+        self.layout.setSpacing(4)
+
+    def _set_expanded(self, expanded):
+        self.title_button.setArrowType(
+            QtCore.Qt.UpArrow if expanded else QtCore.Qt.DownArrow
+        )
+        self.title_button.setProperty("fold", expanded)
+        self.title_button.style().unpolish(self.title_button)
+        self.title_button.style().polish(self.title_button)
+        self.content_widget.setVisible(expanded)
 
     def _set_object(self, obj):
         key = "" if obj is None else "{}/{}".format(obj.Document.Name, obj.Name)
@@ -76,6 +124,8 @@ class VarSetTaskPanel:
             item = self.layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
+                widget.setParent(None)
                 widget.deleteLater()
             del item
 
@@ -266,8 +316,31 @@ def _get_editor_layout(task_panel):
     return suggestion_panel.layout() if suggestion_panel is not None else None
 
 
+def _is_editor_widget(widget):
+    title_button = widget.findChild(
+        QtWidgets.QToolButton, _EDITOR_TITLE_OBJECT_NAME
+    )
+    content_widget = widget.findChild(
+        QtWidgets.QWidget, _EDITOR_CONTENT_OBJECT_NAME
+    )
+    return (
+        title_button is not None
+        and content_widget is not None
+        and content_widget.layout() is not None
+    )
+
+
 def _set_task_panel_visible(task_panel, visible, obj=None):
     editor_widget = task_panel.findChild(QtWidgets.QWidget, _EDITOR_OBJECT_NAME)
+
+    if editor_widget is not None and not _is_editor_widget(editor_widget):
+        editor_layout = _get_editor_layout(task_panel)
+        if editor_layout is not None:
+            editor_layout.removeWidget(editor_widget)
+        editor_widget.hide()
+        editor_widget.setParent(None)
+        editor_widget.deleteLater()
+        editor_widget = None
 
     if visible:
         if editor_widget is None:
@@ -298,14 +371,12 @@ def _update_task_panel():
     if current_panel is None or not _is_task_panel(current_panel):
         current_panel = None
 
-    selected_varset = next(
-        (
-            obj
-            for obj in Gui.Selection.getSelection()
-            if obj.TypeId == "App::VarSet" or obj.isDerivedFrom("App::VarSet")
-        ),
-        None,
-    )
+    selected_varsets = [
+        obj
+        for obj in Gui.Selection.getSelection()
+        if obj.TypeId == "App::VarSet" or obj.isDerivedFrom("App::VarSet")
+    ]
+    selected_varset = selected_varsets[0] if len(selected_varsets) == 1 else None
     show_editor = (
         current_panel is not None
         and selected_varset is not None
