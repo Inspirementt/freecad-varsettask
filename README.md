@@ -17,9 +17,10 @@ shown read-only. Property edits create an undoable document transaction and
 recompute the document.
 
 Requires FreeCAD 1.0 or later (where `App::VarSet` is available). Install this
-repository through FreeCAD's Addon Manager, then restart FreeCAD. The Tasks
-panel integration starts automatically when the addon loads and survives
-workbench changes without replacing the active workbench's task watchers.
+repository through FreeCAD's Addon Manager. The manager prompts you to restart
+FreeCAD after installing or updating the workbench so the changes can load. The
+Tasks panel integration starts automatically and survives workbench changes
+without replacing the active workbench's task watchers.
 
 The addon uses FreeCAD's namespaced layout: Python modules are in
 `freecad/VarsetTask/`, and the workbench icon is in
