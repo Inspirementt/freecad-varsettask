@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -12,8 +14,20 @@ except ImportError:
 _task_panel_monitor = None
 _TASK_PANEL_DOCK_NAME = "Std_TaskView"
 _EDITOR_OBJECT_NAME = "varsetTaskPanelEditor"
-_EDITOR_TITLE_OBJECT_NAME = "varsetTaskPanelTitle"
+_EDITOR_HEADER_OBJECT_NAME = "varsetTaskPanelHeader"
+_EDITOR_ARROW_OBJECT_NAME = "varsetTaskPanelArrow"
 _EDITOR_CONTENT_OBJECT_NAME = "varsetTaskPanelContent"
+
+
+class _TaskPanelHeader(QtWidgets.QFrame):
+    clicked = QtCore.Signal()
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
 
 class VarSetTaskPanel:
@@ -22,8 +36,11 @@ class VarSetTaskPanel:
         if widget is None:
             self._create_layout()
         else:
-            self.title_button = self.widget.findChild(
-                QtWidgets.QToolButton, _EDITOR_TITLE_OBJECT_NAME
+            self.header = self.widget.findChild(
+                _TaskPanelHeader, _EDITOR_HEADER_OBJECT_NAME
+            )
+            self.arrow_button = self.widget.findChild(
+                QtWidgets.QToolButton, _EDITOR_ARROW_OBJECT_NAME
             )
             self.content_widget = self.widget.findChild(
                 QtWidgets.QWidget, _EDITOR_CONTENT_OBJECT_NAME
@@ -39,18 +56,40 @@ class VarSetTaskPanel:
         panel_layout.setContentsMargins(0, 0, 0, 0)
         panel_layout.setSpacing(0)
 
-        self.title_button = QtWidgets.QToolButton(self.widget)
-        self.title_button.setObjectName(_EDITOR_TITLE_OBJECT_NAME)
-        self.title_button.setProperty("class", "header")
-        self.title_button.setText("VarSet Properties")
-        self.title_button.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
-        self.title_button.setAutoRaise(True)
-        title_font = self.title_button.font()
+        self.header = _TaskPanelHeader(self.widget)
+        self.header.setObjectName(_EDITOR_HEADER_OBJECT_NAME)
+        self.header.setProperty("class", "header")
+        header_layout = QtWidgets.QHBoxLayout(self.header)
+        header_layout.setContentsMargins(4, 2, 8, 2)
+
+        icon_size = self.widget.fontMetrics().height()
+        icon = QtGui.QIcon(
+            str(Path(__file__).parent / "Resources" / "icons" / "VarSetTaskPanel.svg")
+        )
+        icon_label = QtWidgets.QLabel(self.header)
+        icon_label.setPixmap(icon.pixmap(QtCore.QSize(icon_size, icon_size)))
+        icon_label.setFixedSize(icon_size, icon_size)
+        header_layout.addWidget(icon_label)
+
+        title = QtWidgets.QLabel("VarSet Properties", self.header)
+        title.setProperty("class", "header")
+        title_font = title.font()
         title_font.setBold(True)
-        self.title_button.setFont(title_font)
-        self.title_button.setArrowType(QtCore.Qt.UpArrow)
-        self.title_button.setProperty("fold", True)
-        panel_layout.addWidget(self.title_button)
+        title.setFont(title_font)
+        title.setSizePolicy(
+            QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Preferred
+        )
+        header_layout.addWidget(title)
+        header_layout.addStretch(1)
+
+        self.arrow_button = QtWidgets.QToolButton(self.header)
+        self.arrow_button.setObjectName(_EDITOR_ARROW_OBJECT_NAME)
+        self.arrow_button.setAutoRaise(True)
+        self.arrow_button.setFixedSize(icon_size, icon_size)
+        self.arrow_button.setArrowType(QtCore.Qt.UpArrow)
+        self.arrow_button.setProperty("fold", True)
+        header_layout.addWidget(self.arrow_button)
+        panel_layout.addWidget(self.header)
 
         separator = QtWidgets.QFrame(self.widget)
         separator.setFrameShape(QtWidgets.QFrame.HLine)
@@ -63,7 +102,12 @@ class VarSetTaskPanel:
         self.content_widget = QtWidgets.QWidget(self.widget)
         self.content_widget.setObjectName(_EDITOR_CONTENT_OBJECT_NAME)
         panel_layout.addWidget(self.content_widget)
-        self.title_button.clicked.connect(
+        self.header.clicked.connect(
+            lambda _checked=False: self._set_expanded(
+                not self.content_widget.isVisible()
+            )
+        )
+        self.arrow_button.clicked.connect(
             lambda _checked=False: self._set_expanded(
                 not self.content_widget.isVisible()
             )
@@ -74,12 +118,12 @@ class VarSetTaskPanel:
         self.layout.setSpacing(4)
 
     def _set_expanded(self, expanded):
-        self.title_button.setArrowType(
+        self.arrow_button.setArrowType(
             QtCore.Qt.UpArrow if expanded else QtCore.Qt.DownArrow
         )
-        self.title_button.setProperty("fold", expanded)
-        self.title_button.style().unpolish(self.title_button)
-        self.title_button.style().polish(self.title_button)
+        self.arrow_button.setProperty("fold", expanded)
+        self.arrow_button.style().unpolish(self.arrow_button)
+        self.arrow_button.style().polish(self.arrow_button)
         self.content_widget.setVisible(expanded)
 
     def _set_object(self, obj):
@@ -319,14 +363,14 @@ def _get_editor_layout(task_panel):
 
 
 def _is_editor_widget(widget):
-    title_button = widget.findChild(
-        QtWidgets.QToolButton, _EDITOR_TITLE_OBJECT_NAME
-    )
+    header = widget.findChild(_TaskPanelHeader, _EDITOR_HEADER_OBJECT_NAME)
+    arrow_button = widget.findChild(QtWidgets.QToolButton, _EDITOR_ARROW_OBJECT_NAME)
     content_widget = widget.findChild(
         QtWidgets.QWidget, _EDITOR_CONTENT_OBJECT_NAME
     )
     return (
-        title_button is not None
+        header is not None
+        and arrow_button is not None
         and content_widget is not None
         and content_widget.layout() is not None
     )
