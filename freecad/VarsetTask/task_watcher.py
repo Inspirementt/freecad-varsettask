@@ -73,7 +73,11 @@ class VarSetTaskWatcher:
         for name in obj.PropertiesList:
             if name in view_properties:
                 continue
-            if obj.getEditorMode(name) == 2:
+            if obj.getEditorMode(name) in (2, 3):
+                continue
+            if "Hidden" in obj.getTypeOfProperty(name):
+                continue
+            if "Hidden" in obj.getPropertyStatus(name):
                 continue
             group = obj.getGroupOfProperty(name) or "General"
             grouped_properties.setdefault(group, []).append(name)
