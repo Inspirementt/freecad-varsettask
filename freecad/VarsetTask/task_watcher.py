@@ -217,8 +217,7 @@ def start():
     global _watcher, _workbench_monitor, _active_workbench_name
 
     if _watcher is None:
-        _watcher = VarSetTaskWatcher()
-        Gui.Control.addTaskWatcher([_watcher])
+        _register_watcher()
         _active_workbench_name = _get_active_workbench_name()
 
     if _workbench_monitor is None:
@@ -226,6 +225,14 @@ def start():
         _workbench_monitor.setInterval(500)
         _workbench_monitor.timeout.connect(_restore_watcher_after_workbench_change)
         _workbench_monitor.start()
+
+
+def _register_watcher():
+    global _watcher
+
+    watcher = VarSetTaskWatcher()
+    Gui.Control.addTaskWatcher([watcher])
+    _watcher = watcher
 
 
 def _get_active_workbench_name():
@@ -242,4 +249,4 @@ def _restore_watcher_after_workbench_change():
 
     _active_workbench_name = workbench_name
     if workbench_name is not None:
-        Gui.Control.addTaskWatcher([_watcher])
+        _register_watcher()
