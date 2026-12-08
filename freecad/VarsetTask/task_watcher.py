@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import FreeCAD as App
@@ -17,6 +18,31 @@ _EDITOR_OBJECT_NAME = "varsetTaskPanelEditor"
 _EDITOR_HEADER_OBJECT_NAME = "varsetTaskPanelHeader"
 _EDITOR_ARROW_OBJECT_NAME = "varsetTaskPanelArrow"
 _EDITOR_CONTENT_OBJECT_NAME = "varsetTaskPanelContent"
+_taskbox_stylesheet_source = None
+_taskbox_stylesheet_cache = ""
+
+
+def _native_taskbox_stylesheet():
+    global _taskbox_stylesheet_source, _taskbox_stylesheet_cache
+
+    application = QtWidgets.QApplication.instance()
+    stylesheet = application.styleSheet() if application is not None else ""
+    if stylesheet == _taskbox_stylesheet_source:
+        return _taskbox_stylesheet_cache
+
+    _taskbox_stylesheet_source = stylesheet
+    _taskbox_stylesheet_cache = ""
+    clean_stylesheet = re.sub(r"/\*.*?\*/", "", stylesheet, flags=re.DOTALL)
+    rules = re.findall(r"([^{}]+)\{([^{}]*)\}", clean_stylesheet)
+    native_rules = []
+    for selector, declarations in rules:
+        if "QSint--ActionGroup" in selector:
+            selector = selector.replace(
+                "QSint--ActionGroup", "#" + _EDITOR_OBJECT_NAME
+            )
+            native_rules.append("{} {{{}}}".format(selector.strip(), declarations))
+    _taskbox_stylesheet_cache = "\n".join(native_rules)
+    return _taskbox_stylesheet_cache
 
 
 class _TaskPanelHeader(QtWidgets.QFrame):
@@ -39,13 +65,16 @@ class VarSetTaskPanel:
             self.header = self.widget.findChild(
                 _TaskPanelHeader, _EDITOR_HEADER_OBJECT_NAME
             )
-            self.arrow_button = self.widget.findChild(
-                QtWidgets.QToolButton, _EDITOR_ARROW_OBJECT_NAME
+            self.arrow_label = self.widget.findChild(
+                QtWidgets.QLabel, _EDITOR_ARROW_OBJECT_NAME
             )
             self.content_widget = self.widget.findChild(
                 QtWidgets.QWidget, _EDITOR_CONTENT_OBJECT_NAME
             )
             self.layout = self.content_widget.layout()
+        self._expanded = bool(self.arrow_label.property("fold"))
+        self._apply_theme()
+        self._refresh_arrow()
         self.current_key = self.widget.property("varsetTaskPanelCurrentKey") or ""
 
     def _create_layout(self):
@@ -59,10 +88,14 @@ class VarSetTaskPanel:
         self.header = _TaskPanelHeader(self.widget)
         self.header.setObjectName(_EDITOR_HEADER_OBJECT_NAME)
         self.header.setProperty("class", "header")
+        self.header.setSizePolicy(
+            QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Maximum
+        )
         header_layout = QtWidgets.QHBoxLayout(self.header)
         header_layout.setContentsMargins(4, 2, 8, 2)
 
         icon_size = self.widget.fontMetrics().height()
+        self.header.setFixedHeight(icon_size + 10)
         icon = QtGui.QIcon(
             str(Path(__file__).parent / "Resources" / "icons" / "VarSetTaskPanel.svg")
         )
@@ -82,49 +115,92 @@ class VarSetTaskPanel:
         header_layout.addWidget(title)
         header_layout.addStretch(1)
 
-        self.arrow_button = QtWidgets.QToolButton(self.header)
-        self.arrow_button.setObjectName(_EDITOR_ARROW_OBJECT_NAME)
-        self.arrow_button.setAutoRaise(True)
-        self.arrow_button.setFixedSize(icon_size, icon_size)
-        self.arrow_button.setArrowType(QtCore.Qt.UpArrow)
-        self.arrow_button.setProperty("fold", True)
-        header_layout.addWidget(self.arrow_button)
+        self.arrow_label = QtWidgets.QLabel(self.header)
+        self.arrow_label.setObjectName(_EDITOR_ARROW_OBJECT_NAME)
+        self.arrow_label.setFixedSize(icon_size, icon_size)
+        self.arrow_label.setProperty("fold", True)
+        header_layout.addWidget(self.arrow_label)
         panel_layout.addWidget(self.header)
 
         separator = QtWidgets.QFrame(self.widget)
         separator.setFrameShape(QtWidgets.QFrame.HLine)
         separator.setFrameShadow(QtWidgets.QFrame.Raised)
-        separator.setFixedHeight(2)
+        separator.setFixedHeight(1)
         separator.setContentsMargins(8, 0, 8, 0)
         separator.setProperty("class", "separator")
         panel_layout.addWidget(separator)
 
-        self.content_widget = QtWidgets.QWidget(self.widget)
+        self.content_widget = QtWidgets.QFrame(self.widget)
         self.content_widget.setObjectName(_EDITOR_CONTENT_OBJECT_NAME)
+        self.content_widget.setProperty("class", "content")
+        self.content_widget.setProperty("header", "true")
         panel_layout.addWidget(self.content_widget)
         self.header.clicked.connect(
-            lambda _checked=False: self._set_expanded(
-                not self.content_widget.isVisible()
-            )
-        )
-        self.arrow_button.clicked.connect(
-            lambda _checked=False: self._set_expanded(
-                not self.content_widget.isVisible()
-            )
+            lambda: self._set_expanded(not self._expanded)
         )
 
         self.layout = QtWidgets.QVBoxLayout(self.content_widget)
-        self.layout.setContentsMargins(4, 2, 4, 2)
-        self.layout.setSpacing(4)
+        self.layout.setContentsMargins(4, 4, 4, 4)
+        self.layout.setSpacing(0)
 
     def _set_expanded(self, expanded):
-        self.arrow_button.setArrowType(
-            QtCore.Qt.UpArrow if expanded else QtCore.Qt.DownArrow
-        )
-        self.arrow_button.setProperty("fold", expanded)
-        self.arrow_button.style().unpolish(self.arrow_button)
-        self.arrow_button.style().polish(self.arrow_button)
+        self._expanded = expanded
+        self.arrow_label.setProperty("fold", expanded)
+        self.arrow_label.style().unpolish(self.arrow_label)
+        self.arrow_label.style().polish(self.arrow_label)
+        self._refresh_arrow()
         self.content_widget.setVisible(expanded)
+
+    def _apply_theme(self):
+        stylesheet = _native_taskbox_stylesheet()
+        if self.widget.styleSheet() != stylesheet:
+            self.widget.setStyleSheet(stylesheet)
+
+    def _refresh_arrow(self):
+        if _native_taskbox_stylesheet():
+            self.arrow_label.setPixmap(QtGui.QPixmap())
+            return
+
+        size = self.arrow_label.width()
+        icon = QtGui.QPixmap(size, size)
+        icon.fill(QtCore.Qt.transparent)
+        painter = QtGui.QPainter(icon)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+
+        pen_width = size / 14.0
+        left_y = 0.64 if self._expanded else 0.4
+        middle_y = 0.4 if self._expanded else 0.64
+        left = QtCore.QPoint(round(size * 0.25), round(size * left_y))
+        middle = QtCore.QPoint(round(size * 0.5), round(size * middle_y))
+        right = QtCore.QPoint(round(size * 0.75), round(size * left_y))
+        points = QtGui.QPolygon([left, middle, right])
+
+        painter.setBrush(QtCore.Qt.NoBrush)
+        button_color = self.arrow_label.palette().color(QtGui.QPalette.Button)
+        painter.setPen(
+            QtGui.QPen(
+                button_color,
+                pen_width * 3,
+                QtCore.Qt.SolidLine,
+                QtCore.Qt.RoundCap,
+                QtCore.Qt.RoundJoin,
+            )
+        )
+        painter.drawPolyline(points)
+
+        text_color = self.arrow_label.palette().color(QtGui.QPalette.Text)
+        painter.setPen(
+            QtGui.QPen(
+                text_color,
+                pen_width,
+                QtCore.Qt.SolidLine,
+                QtCore.Qt.RoundCap,
+                QtCore.Qt.RoundJoin,
+            )
+        )
+        painter.drawPolyline(points)
+        painter.end()
+        self.arrow_label.setPixmap(icon)
 
     def _set_object(self, obj):
         key = "" if obj is None else "{}/{}".format(obj.Document.Name, obj.Name)
@@ -364,13 +440,13 @@ def _get_editor_layout(task_panel):
 
 def _is_editor_widget(widget):
     header = widget.findChild(_TaskPanelHeader, _EDITOR_HEADER_OBJECT_NAME)
-    arrow_button = widget.findChild(QtWidgets.QToolButton, _EDITOR_ARROW_OBJECT_NAME)
+    arrow_label = widget.findChild(QtWidgets.QLabel, _EDITOR_ARROW_OBJECT_NAME)
     content_widget = widget.findChild(
         QtWidgets.QWidget, _EDITOR_CONTENT_OBJECT_NAME
     )
     return (
         header is not None
-        and arrow_button is not None
+        and arrow_label is not None
         and content_widget is not None
         and content_widget.layout() is not None
     )
