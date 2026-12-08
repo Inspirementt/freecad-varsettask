@@ -2,9 +2,11 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 try:
-    from PySide import QtCore, QtWidgets
+    from PySide import QtCore, QtGui, QtWidgets
 except ImportError:
-    from PySide import QtCore, QtGui as QtWidgets
+    from PySide import QtCore, QtGui
+
+    QtWidgets = QtGui
 
 
 _task_panel_monitor = None
@@ -31,7 +33,7 @@ class VarSetTaskPanel:
 
     def _create_layout(self):
         self.widget.setObjectName(_EDITOR_OBJECT_NAME)
-        self.widget.setBackgroundRole(QtWidgets.QPalette.Button)
+        self.widget.setBackgroundRole(QtGui.QPalette.Button)
         self.widget.setAutoFillBackground(True)
         panel_layout = QtWidgets.QVBoxLayout(self.widget)
         panel_layout.setContentsMargins(0, 0, 0, 0)
