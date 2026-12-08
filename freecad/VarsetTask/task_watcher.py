@@ -68,8 +68,11 @@ class VarSetTaskWatcher:
         if obj is None:
             return
 
+        view_properties = set(obj.ViewObject.PropertiesList)
         grouped_properties = {}
         for name in obj.PropertiesList:
+            if name in view_properties:
+                continue
             if obj.getEditorMode(name) == 2:
                 continue
             group = obj.getGroupOfProperty(name) or "General"
@@ -103,6 +106,16 @@ class VarSetTaskWatcher:
         editable = mode not in (1, 2, 3)
         value = getattr(obj, name)
         enumerations = obj.getEnumerationsOfProperty(name)
+
+        if hasattr(value, "getUserPreferred"):
+            editor = QtWidgets.QLineEdit(value.getUserPreferred()[0])
+            editor.setEnabled(editable)
+            editor.editingFinished.connect(
+                lambda property_name=name, control=editor: self._write_quantity_property(
+                    obj, property_name, control.text(), control
+                )
+            )
+            return editor
 
         if enumerations:
             editor = QtWidgets.QComboBox()
@@ -147,7 +160,7 @@ class VarSetTaskWatcher:
             "App::PropertyPercent",
         }:
             editor = QtWidgets.QDoubleSpinBox()
-            editor.setDecimals(8)
+            editor.setDecimals(2)
             editor.setRange(-1e12, 1e12)
             editor.setValue(float(value))
             editor.setEnabled(editable)
@@ -165,7 +178,7 @@ class VarSetTaskWatcher:
             controls = []
             for component in (value.x, value.y, value.z):
                 spin = QtWidgets.QDoubleSpinBox()
-                spin.setDecimals(8)
+                spin.setDecimals(2)
                 spin.setRange(-1e12, 1e12)
                 spin.setValue(float(component))
                 spin.setEnabled(editable)
@@ -194,6 +207,20 @@ class VarSetTaskWatcher:
         editor = QtWidgets.QLabel(str(value))
         editor.setEnabled(False)
         return editor
+
+    @staticmethod
+    def _write_quantity_property(obj, name, text, editor):
+        try:
+            quantity = App.Units.Quantity(text)
+            if quantity.Unit == App.Units.Unit():
+                current_value = getattr(obj, name)
+                quantity = App.Units.Quantity(quantity.Value, current_value.Unit)
+            VarSetTaskWatcher._write_property(obj, name, quantity)
+        except Exception as error:
+            editor.setText(getattr(obj, name).getUserPreferred()[0])
+            App.Console.PrintError(
+                "VarSet Task Panel: could not parse '{}': {}\n".format(name, error)
+            )
 
     @staticmethod
     def _write_property(obj, name, value):

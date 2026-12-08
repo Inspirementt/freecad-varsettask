@@ -8,10 +8,13 @@ it does not replace an active command's task dialog and is hidden when the
 Data property view is visible. The task-watcher display also follows FreeCAD's
 **Show Task Watchers** preference.
 
-Properties are grouped by their FreeCAD property category. Common scalar,
-boolean, enumeration, string, and vector properties can be edited directly.
-Other property types are shown read-only. Property edits create an undoable
-document transaction and recompute the document.
+Data properties are grouped by their FreeCAD property category; View-only
+properties are excluded. Unit-bearing properties display using FreeCAD's
+preferred units and can be edited with unit-aware input. Numeric editors use
+two decimal places. Common scalar, boolean, enumeration, string, and vector
+properties can be edited directly. Other property types are shown read-only.
+Property edits create an undoable document transaction and recompute the
+document.
 
 Requires FreeCAD 1.0 or later (where `App::VarSet` is available). Install this
 repository through FreeCAD's Addon Manager, then restart FreeCAD. The watcher is
