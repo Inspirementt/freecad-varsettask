@@ -13,5 +13,11 @@ boolean, enumeration, string, and vector properties can be edited directly.
 Other property types are shown read-only. Property edits create an undoable
 document transaction and recompute the document.
 
-Install this repository through FreeCAD's Addon Manager, then restart FreeCAD.
-The watcher is registered automatically when the addon loads.
+Requires FreeCAD 1.0 or later (where `App::VarSet` is available). Install this
+repository through FreeCAD's Addon Manager, then restart FreeCAD. The watcher is
+registered automatically when the addon loads.
+
+The addon uses FreeCAD's namespaced layout: Python modules are in
+`freecad/VarsetTask/`, and the workbench icon is in
+`freecad/VarsetTask/Resources/icons/`. The repository root contains the README
+and `package.xml`.
