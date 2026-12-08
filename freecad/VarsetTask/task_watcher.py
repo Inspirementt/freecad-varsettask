@@ -39,6 +39,12 @@ class VarSetTaskPanel:
         for name in obj.PropertiesList:
             if name in view_properties:
                 continue
+            if obj.getEditorMode(name) in (2, 3):
+                continue
+            if "Hidden" in obj.getTypeOfProperty(name):
+                continue
+            if "Hidden" in obj.getPropertyStatus(name):
+                continue
             group = obj.getGroupOfProperty(name) or "General"
             grouped_properties.setdefault(group, []).append(name)
 
@@ -226,7 +232,17 @@ def _get_task_view():
         return None
 
     dock = main_window.findChild(QtWidgets.QDockWidget, _TASK_PANEL_DOCK_NAME)
-    return dock.widget() if dock is not None else None
+    if dock is not None:
+        return dock.widget()
+
+    for candidate in main_window.findChildren(QtWidgets.QDockWidget):
+        task_view = candidate.widget()
+        if (
+            task_view is not None
+            and task_view.metaObject().className().rsplit("::", 1)[-1] == "TaskView"
+        ):
+            return task_view
+    return None
 
 
 def _is_task_panel(widget):
