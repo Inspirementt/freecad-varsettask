@@ -16,6 +16,8 @@ document transaction and recompute the document.
 Requires FreeCAD 1.0 or later (where `App::VarSet` is available). Install this
 repository through FreeCAD's Addon Manager, then restart FreeCAD. The watcher is
 registered automatically when the addon loads.
+The watcher re-registers after a workbench switch, since FreeCAD replaces the
+active task-watcher set when another workbench installs its own watchers.
 
 The addon uses FreeCAD's namespaced layout: Python modules are in
 `freecad/VarsetTask/`, and the workbench icon is in

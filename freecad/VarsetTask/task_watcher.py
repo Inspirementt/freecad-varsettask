@@ -2,12 +2,14 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 try:
-    from PySide import QtWidgets
+    from PySide import QtCore, QtWidgets
 except ImportError:
-    from PySide import QtGui as QtWidgets
+    from PySide import QtCore, QtGui as QtWidgets
 
 
 _watcher = None
+_workbench_monitor = None
+_active_workbench_name = None
 
 
 def _property_view_is_visible():
@@ -212,9 +214,32 @@ class VarSetTaskWatcher:
 
 
 def start():
-    global _watcher
-    if _watcher is not None:
+    global _watcher, _workbench_monitor, _active_workbench_name
+
+    if _watcher is None:
+        _watcher = VarSetTaskWatcher()
+        Gui.Control.addTaskWatcher([_watcher])
+        _active_workbench_name = _get_active_workbench_name()
+
+    if _workbench_monitor is None:
+        _workbench_monitor = QtCore.QTimer(Gui.getMainWindow())
+        _workbench_monitor.setInterval(500)
+        _workbench_monitor.timeout.connect(_restore_watcher_after_workbench_change)
+        _workbench_monitor.start()
+
+
+def _get_active_workbench_name():
+    workbench = Gui.activeWorkbench()
+    return workbench.name() if workbench is not None else None
+
+
+def _restore_watcher_after_workbench_change():
+    global _active_workbench_name
+
+    workbench_name = _get_active_workbench_name()
+    if workbench_name == _active_workbench_name:
         return
 
-    _watcher = VarSetTaskWatcher()
-    Gui.Control.addTaskWatcher([_watcher])
+    _active_workbench_name = workbench_name
+    if workbench_name is not None:
+        Gui.Control.addTaskWatcher([_watcher])
