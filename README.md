@@ -6,7 +6,7 @@ panel when the Tasks panel is otherwise available.
 The editor appears in the Tasks panel when a VarSet is selected and no command
 task dialog is active. It follows FreeCAD's **Show Task Watchers** preference.
 Native workbench task watchers and their suggestions remain visible alongside
-the VarSet editor.
+the independently scrollable VarSet editor.
 
 Visible Data properties are grouped by their FreeCAD property category;
 View-only and hidden properties are excluded. Unit-bearing properties display
