@@ -1,21 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
-  <name>VarSetTaskPanel</name>
-  <description>Shows editable VarSet properties in FreeCAD's Tasks panel.</description>
-  <version>0.1.0</version>
-  <date>2026-12-08</date>
-  <maintainer email="62719293+Inspirementt@users.noreply.github.com">Inspirementt</maintainer>
-  <license>LGPL-2.1-or-later</license>
-  <url type="repository" branch="main">https://github.com/Inspirementt/freecad-varsettask</url>
-  <url type="readme">https://github.com/Inspirementt/freecad-varsettask/blob/main/README.md</url>
-  <freecadmin>1.0.0</freecadmin>
-  <icon>freecad/VarsetTask/Resources/icons/VarSetTaskPanel.svg</icon>
-  <content>
-    <workbench>
-      <name>VarSetTaskPanel</name>
-      <subdirectory>./</subdirectory>
-      <classname>VarSetTaskPanelWorkbench</classname>
-      <icon>freecad/VarsetTask/Resources/icons/VarSetTaskPanel.svg</icon>
-    </workbench>
-  </content>
+    <name>Varset Task</name>
+    <version>0.1.0</version>
+    <date>2026-12-07</date>
+    <description>Shows editable VarSet properties in FreeCAD's Tasks panel</description>
+    <maintainer email="insprementt@gmail.com">Julia Leoo</maintainer>
+    <author>Julia Leoo</author>
+    <license file="LICENSE">LGPL-2.1-or-later</license>
+    <url type="repository" branch="main">https://github.com/inspirementt/freecad-varsettask</url>
+    <url type="readme">https://github.com/inspirementt/freecad-varsettask/raw/main/README.md</url>
+    <icon>freecad/VarSetTask/Resources/icons/VarSetTaskPanel.svg</icon>
+    <content>
+        <other>
+            <name>Varset Task</name>
+            <subdirectory>./</subdirectory>
+        </other>
+    </content>
 </package>
