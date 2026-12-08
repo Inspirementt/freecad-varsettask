@@ -8,13 +8,14 @@ task dialog is active. It follows FreeCAD's **Show Task Watchers** preference.
 Native workbench task watchers and their suggestions remain visible alongside
 the VarSet editor.
 
-Visible Data properties are grouped by their FreeCAD property category;
-View-only and hidden properties are excluded. Unit-bearing properties display
-using FreeCAD's preferred units and can be edited with unit-aware input.
-Numeric editors use two decimal places. Common scalar, boolean, enumeration,
-string, and vector properties can be edited directly. Other property types are
-shown read-only. Property edits create an undoable document transaction and
-recompute the document.
+Data properties are grouped by their FreeCAD property category; View-only
+properties are excluded. Properties marked read-only or hidden by FreeCAD are
+still shown, but remain non-editable. Unit-bearing properties display using
+FreeCAD's preferred units and can be edited with unit-aware input. Numeric
+editors use two decimal places. Common scalar, boolean, enumeration, string,
+and vector properties can be edited directly. Other property types are shown
+read-only. Property edits create an undoable document transaction and recompute
+the document.
 
 Requires FreeCAD 1.0 or later (where `App::VarSet` is available). Install this
 repository through FreeCAD's Addon Manager. The manager prompts you to restart

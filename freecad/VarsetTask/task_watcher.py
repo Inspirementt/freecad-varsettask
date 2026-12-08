@@ -39,12 +39,6 @@ class VarSetTaskPanel:
         for name in obj.PropertiesList:
             if name in view_properties:
                 continue
-            if obj.getEditorMode(name) in (2, 3):
-                continue
-            if "Hidden" in obj.getTypeOfProperty(name):
-                continue
-            if "Hidden" in obj.getPropertyStatus(name):
-                continue
             group = obj.getGroupOfProperty(name) or "General"
             grouped_properties.setdefault(group, []).append(name)
 
@@ -282,11 +276,13 @@ def _update_task_panel():
     if current_panel is None or not _is_task_panel(current_panel):
         current_panel = None
 
-    selection = Gui.Selection.getSelection()
-    selected_varset = (
-        selection[0]
-        if len(selection) == 1 and selection[0].TypeId == "App::VarSet"
-        else None
+    selected_varset = next(
+        (
+            obj
+            for obj in Gui.Selection.getSelection()
+            if obj.TypeId == "App::VarSet" or obj.isDerivedFrom("App::VarSet")
+        ),
+        None,
     )
     show_editor = (
         current_panel is not None
