@@ -10,22 +10,6 @@ except ImportError:
 _task_panel_monitor = None
 _TASK_PANEL_DOCK_NAME = "Std_TaskView"
 _EDITOR_OBJECT_NAME = "varsetTaskPanelEditor"
-_WATCHER_AREA_HIDDEN_PROPERTY = "varsetTaskPanelHidWatcherArea"
-
-
-def _property_view_is_visible():
-    main_window = Gui.getMainWindow()
-    if main_window is None:
-        return False
-
-    editors = main_window.findChildren(QtWidgets.QWidget, "propertyEditorData")
-    for editor in editors:
-        property_view = editor.parentWidget()
-        if property_view is not None:
-            property_view = property_view.parentWidget()
-        if property_view is not None and property_view.isVisibleTo(main_window):
-            return True
-    return False
 
 
 class VarSetTaskPanel:
@@ -257,14 +241,17 @@ def _is_task_panel(widget):
 
 def _get_contextual_layout(task_panel):
     layout = task_panel.layout()
-    if layout is None or layout.count() == 0:
+    if layout is None:
         return None
-    return layout.itemAt(0).layout()
+    if layout.count() > 0:
+        contextual_layout = layout.itemAt(0).layout()
+        if contextual_layout is not None:
+            return contextual_layout
+    return layout
 
 
 def _set_task_panel_visible(task_panel, visible, obj=None):
     editor_widget = task_panel.findChild(QtWidgets.QWidget, _EDITOR_OBJECT_NAME)
-    scroll_area = task_panel.findChild(QtWidgets.QScrollArea)
 
     if visible:
         if editor_widget is None:
@@ -279,23 +266,11 @@ def _set_task_panel_visible(task_panel, visible, obj=None):
 
         editor._set_object(obj)
         editor_widget.show()
-
-        if scroll_area is not None and not task_panel.property(
-            _WATCHER_AREA_HIDDEN_PROPERTY
-        ):
-            if not scroll_area.isHidden():
-                task_panel.setProperty(_WATCHER_AREA_HIDDEN_PROPERTY, True)
-                scroll_area.hide()
         return
 
     if editor_widget is not None:
         VarSetTaskPanel(editor_widget)._set_object(None)
         editor_widget.hide()
-
-    if task_panel.property(_WATCHER_AREA_HIDDEN_PROPERTY):
-        task_panel.setProperty(_WATCHER_AREA_HIDDEN_PROPERTY, False)
-        if scroll_area is not None:
-            scroll_area.show()
 
 
 def _update_task_panel():
@@ -317,7 +292,6 @@ def _update_task_panel():
         current_panel is not None
         and selected_varset is not None
         and not Gui.Control.activeDialog()
-        and not _property_view_is_visible()
         and _show_task_watchers_enabled()
     )
 
